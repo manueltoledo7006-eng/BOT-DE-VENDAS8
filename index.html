@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loja Oficial</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
+        body { background: linear-gradient(135deg, #0a0e17 0%, #101f38 50%, #0d1b2a 100%); background-attachment: fixed; color: #e0e6ed; min-height: 100vh; }
+        
+        #toast { visibility: hidden; min-width: 250px; background-color: #00d2ff; color: #0a111d; text-align: center; border-radius: 6px; padding: 16px; position: fixed; z-index: 3000; right: 30px; top: 30px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(10, 14, 23, 0.96); display: flex; justify-content: center; align-items: center; z-index: 2000; }
+        .auth-card { background: #111b2b; border: 1px solid #2a3e5c; border-radius: 12px; padding: 30px; width: 90%; max-width: 450px; box-shadow: 0 8px 25px rgba(0,0,0,0.6); text-align: center; max-height: 85vh; overflow-y: auto; }
+        
+        header { background: rgba(16, 25, 40, 0.95); padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 15px rgba(0,0,0,0.4); border-bottom: 1px solid #1e2d42; }
+        .cart-btn { background: #1e2d42; border: 1px solid #2a3e5c; color: #00d2ff; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; display: flex; align-items: center; gap: 6px; }
+        .cart-badge { background: #00d2ff; color: #0a111d; border-radius: 50%; padding: 2px 7px; font-size: 0.75rem; }
+        
+        .seller-panel { display: none; position: absolute; top: 70px; right: 20px; width: 340px; background: #111b2b; border: 1px solid #2a3e5c; padding: 20px; border-radius: 8px; z-index: 1000; }
+        .seller-panel.active { display: block; }
+        
+        .main-container { max-width: 900px; margin: 30px auto; padding: 0 15px; }
+        .hero-desc { background: #111b2b; padding: 25px; border-radius: 12px; border: 1px solid #2a3e5c; margin-bottom: 30px; text-align: center; }
+        .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+        .product-card { background: #111b2b; border: 1px solid #1e2d42; border-radius: 8px; padding: 15px; display: flex; flex-direction: column; justify-content: space-between; }
+        .product-card img { width: 100%; height: 150px; object-fit: cover; border-radius: 6px; margin-bottom: 10px; }
+        
+        .btn-main { width: 100%; padding: 10px; background: linear-gradient(90deg, #0052d4, #4364f7); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; margin-top: 8px; }
+        .btn-secondary { background: transparent; border: 1px solid #2a3e5c; color: #8ab4f8; padding: 6px 12px; border-radius: 6px; cursor: pointer; margin-top: 5px; }
+        .btn-whatsapp { background: #25D366; color: #000; border: none; padding: 10px 15px; border-radius: 50px; font-weight: bold; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .btn-danger { background: transparent; border: 1px solid #ff5555; color: #ff5555; padding: 6px 12px; border-radius: 6px; cursor: pointer; margin-top: 5px; width: 100%; font-weight: bold; }
+        .btn-danger:hover { background: #ff5555; color: #fff; }
+        .btn-delete { background: none; border: none; color: #ff5555; cursor: pointer; font-size: 1.1rem; padding: 2px 6px; }
+        input, textarea { width: 100%; padding: 10px; background: #0a111d; border: 1px solid #2a3e5c; border-radius: 6px; color: #fff; margin-bottom: 10px; }
+        
+        .cart-item { display: flex; align-items: center; justify-content: space-between; padding: 10px; background: #0a111d; border-radius: 6px; margin-bottom: 8px; border: 1px solid #1e2d42; }
+        .cart-item-info { display: flex; align-items: center; gap: 10px; text-align: left; }
+        .checkout-summary { text-align: center; padding: 15px; border: 1px dashed #00d2ff; border-radius: 8px; margin-top: 15px; display: none; }
+        .qrcode-container { display: flex; justify-content: center; margin: 15px 0; padding: 10px; background: white; }
+        .seller-info-box { background: #0a111d; border: 1px solid #2a3e5c; padding: 10px; border-radius: 6px; margin: 10px 0; font-size: 0.85rem; text-align: left; }
+        .seller-info-box span { color: #00d2ff; font-weight: bold; word-break: break-all; }
+        .auth-toggle { color: #00d2ff; cursor: pointer; text-decoration: underline; font-size: 0.9rem; margin-top: 10px; display: inline-block; }
+
+        .whatsapp-float { position: fixed; bottom: 20px; right: 20px; z-index: 2500; }
+    </style>
+</head>
+<body>
+
+    <div id="toast"></div>
+
+    <div class="whatsapp-float">
+        <a href="https://wa.me/5511910001755?text=Ol%C3%A1!%20Preciso%20de%20suporte." target="_blank" class="btn-whatsapp">
+            💬 Suporte do WhatsApp
+        </a>
+    </div>
+
+    <!-- MODAL DE AUTENTICAÇÃO -->
+    <div class="modal-overlay" id="authOverlay">
+        <div class="auth-card" id="loginCard">
+            <h2>🔑 Entrar na Conta</h2>
+            <p style="font-size: 0.85rem; color: #8ab4f8; margin-bottom: 15px;">Informe seus dados para acessar a loja</p>
+            <form id="loginForm">
+                <input type="email" id="loginEmail" placeholder="Endereço de E-mail" required>
+                <input type="password" id="loginPassword" placeholder="Sua Senha" required>
+                <button type="submit" class="btn-main">Entrar</button>
+            </form>
+            <span class="auth-toggle" onclick="switchAuthMode('register')">Não tem conta? Criar conta</span>
+        </div>
+
+        <div class="auth-card" id="registerCard" style="display: none;">
+            <h2>📝 Criar Nova Conta</h2>
+            <p style="font-size: 0.85rem; color: #8ab4f8; margin-bottom: 15px;">Preencha os campos abaixo</p>
+            <form id="registerForm">
+                <input type="text" id="regName" placeholder="Seu Nome Completo" required>
+                <input type="email" id="regEmail" placeholder="Endereço de E-mail" required>
+                <input type="password" id="regPassword" placeholder="Sua Senha" required>
+                <button type="submit" class="btn-main">Cadastrar e Enviar Código</button>
+            </form>
+            <span class="auth-toggle" onclick="switchAuthMode('login')">Já tem uma conta? Fazer Login</span>
+        </div>
+
+        <div class="auth-card" id="verifyCard" style="display: none;">
+            <h2>📧 Verificar E-mail</h2>
+            <p style="font-size: 0.85rem; color: #8ab4f8; margin-bottom: 15px;">
+                Enviamos um código de verificação para <b id="verifyEmailTarget" style="color:#00d2ff;"></b>. Digite-o abaixo:
+            </p>
+            <form id="verifyForm">
+                <input type="text" id="verifyCode" placeholder="Código de 6 dígitos" required maxlength="6" style="text-align: center; letter-spacing: 5px; font-size: 1.2rem;">
+                <button type="submit" class="btn-main">Confirmar Código</button>
+            </form>
+            <button type="button" class="btn-secondary" onclick="switchAuthMode('register')" style="width: 100%;">Voltar ao Cadastro</button>
+        </div>
+    </div>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <div id="appContent" style="display: none;">
+        <header>
+            <h1>Loja Oficial</h1>
+            <div style="display:flex; gap:10px; align-items: center;">
+                <span id="userGreeting" style="font-size: 0.85rem; color: #00d2ff; font-weight: bold;"></span>
+                <button class="cart-btn" onclick="openCart()">🛒 Carrinho <span class="cart-badge" id="cartBadgeCount">0</span></button>
+                <button class="btn-secondary" onclick="toggleSellerPanel()">➕ Vender Produto</button>
+                <button class="btn-secondary" onclick="logout()" style="border-color: #ff5555; color: #ff5555;">Sair</button>
+            </div>
+            
+            <div class="seller-panel" id="sellerPanel">
+                <h4 style="margin-bottom: 10px; color: #00d2ff;">Anunciar Produto</h4>
+                <form id="productForm">
+                    <input type="text" id="sellerName" placeholder="Nome do Vendedor" required>
+                    <input type="tel" id="sellerPhone" placeholder="WhatsApp do Vendedor (ex: 5511999999999)" required>
+                    <input type="email" id="sellerEmailNotif" placeholder="E-mail do Vendedor para Notificações" required>
+                    <input type="text" id="pixKey" placeholder="Chave Pix do Vendedor" required>
+                    <textarea id="pixPayloadInput" placeholder="Código Pix / Copia e Cola (Opcional)"></textarea>
+                    <input type="file" id="prodImgInput" accept="image/*" required>
+                    <input type="text" id="prodName" placeholder="Nome do Produto" required>
+                    <textarea id="prodDesc" placeholder="Descrição"></textarea>
+                    <input type="number" id="prodPrice" placeholder="Preço (R$)" step="0.01" required>
+                    <button type="submit" class="btn-main">Cadastrar Produto</button>
+                </form>
+            </div>
+        </header>
+
+        <div class="main-container">
+            <div class="hero-desc">
+                <h2 style="color: #fff;">Bem-vindo à Loja Oficial</h2>
+                <p>Compre de outros usuários ou anuncie seus próprios produtos!</p>
+            </div>
+            <div class="products-grid" id="productsGrid"></div>
+        </div>
+    </div>
+
+    <!-- MODAIS DE CARRINHO E CHECKOUT -->
+    <div class="modal-overlay" id="cartOverlay" style="display: none;">
+        <div class="auth-card">
+            <h2>🛒 Meu Carrinho</h2>
+            <div style="text-align: left; margin-bottom: 10px;">
+                <button type="button" class="btn-secondary" onclick="toggleSelectAll()">☑️ Selecionar Todos</button>
+            </div>
+            <div id="cartItemsList" style="max-height: 250px; overflow-y: auto;"></div>
+            <h3 id="cartTotalText" style="margin: 15px 0;">Total: R$ 0,00</h3>
+            <button type="button" class="btn-main" onclick="proceedToCheckoutFromCart()">Ir para Pagamento</button>
+            <button type="button" class="btn-secondary" onclick="closeModal('cartOverlay')">Fechar</button>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="checkoutOverlay" style="display: none;">
+        <div class="auth-card">
+            <h2>💳 Finalizar Compra</h2>
+            <p id="checkoutDetailsText" style="margin-bottom: 15px; font-weight: bold; color: #8ab4f8;"></p>
+            
+            <form id="buyerForm">
+                <input type="text" id="buyerName" placeholder="Seu Nome Completo" required>
+                <input type="email" id="buyerEmail" placeholder="Seu E-mail" required>
+                <input type="tel" id="buyerPhone" placeholder="Seu WhatsApp" required>
+                <button type="submit" class="btn-main">Gerar QR Code Pix</button>
+            </form>
+
+            <div id="checkoutSummary" class="checkout-summary">
+                <h4 id="displayProductName"></h4>
+                <div id="displayProductPrice" style="font-weight:bold; color:#00d2ff; margin-bottom: 10px;"></div>
+
+                <div class="seller-info-box">
+                    <p style="color: #8ab4f8; margin-bottom: 4px;">Vendedor: <span id="displaySellerName"></span></p>
+                    <p style="color: #8ab4f8;">Chave Pix: <span id="displayPixKey"></span></p>
+                </div>
+
+                <div class="qrcode-container" id="qrcode"></div>
+                
+                <button type="button" class="btn-secondary" id="btnCopyPix" onclick="copyPixToClipboard()" style="width: 100%;">Copiar Código Pix</button>
+                <button type="button" class="btn-main" id="btnNotifySeller" style="margin-top: 10px; background: #25D366; color: #000;" onclick="notifySellerWhatsApp()">💬 Enviar Comprovante ao Vendedor</button>
+                
+                <p style="font-size: 0.8rem; margin-top: 10px;">Escaneie o QR Code ou copie o código para realizar o pagamento.</p>
+            </div>
+            <button type="button" class="btn-secondary" onclick="closeModal('checkoutOverlay')" style="margin-top: 10px;">Fechar</button>
+        </div>
+    </div>
+
+    <script>
+        let usersDB = JSON.parse(localStorage.getItem('app_users_db')) || [];
+        let currentUser = JSON.parse(localStorage.getItem('app_current_user')) || null;
+        let pendingUser = null; 
+        let generatedCode = null;
+
+        let products = JSON.parse(localStorage.getItem('cackto_products')) || [];
+        let cart = [];
+        let currentCheckoutItems = [];
+        let activePixPayload = "";
+        let currentSellerPhone = "";
+
+        window.onload = () => {
+            if (currentUser) {
+                showAppScreen();
+            } else {
+                document.getElementById('authOverlay').style.display = 'flex';
+            }
+        };
+
+        function switchAuthMode(mode) {
+            document.getElementById('loginCard').style.display = mode === 'login' ? 'block' : 'none';
+            document.getElementById('registerCard').style.display = mode === 'register' ? 'block' : 'none';
+            document.getElementById('verifyCard').style.display = mode === 'verify' ? 'block' : 'none';
+        }
+
+        document.getElementById('registerForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = document.getElementById('regName').value;
+            const email = document.getElementById('regEmail').value.toLowerCase().trim();
+            const password = document.getElementById('regPassword').value;
+
+            const existingUser = usersDB.find(u => u.email === email);
+            if (existingUser) {
+                alert("Este e-mail já está cadastrado! Redirecionando para a tela de Login...");
+                document.getElementById('loginEmail').value = email;
+                switchAuthMode('login');
+                return;
+            }
+
+            generatedCode = Math.floor(100000 + Math.random() * 900000).toString();
+            pendingUser = { name, email, password };
+
+            alert(`[SIMULAÇÃO DE SERVIDOR DE E-MAIL]\n\nCódigo enviado para: ${email}\nSeu código de verificação é: ${generatedCode}`);
+
+            document.getElementById('verifyEmailTarget').textContent = email;
+            switchAuthMode('verify');
+        });
+
+        document.getElementById('verifyForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const inputCode = document.getElementById('verifyCode').value.trim();
+
+            if (inputCode === generatedCode) {
+                usersDB.push(pendingUser);
+                localStorage.setItem('app_users_db', JSON.stringify(usersDB));
+                currentUser = pendingUser;
+                localStorage.setItem('app_current_user', JSON.stringify(currentUser));
+                
+                alert("E-mail verificado com sucesso!");
+                pendingUser = null;
+                generatedCode = null;
+                showAppScreen();
+            } else {
+                alert("Código de verificação incorreto! Tente novamente.");
+            }
+        });
+
+        document.getElementById('loginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value.toLowerCase().trim();
+            const password = document.getElementById('loginPassword').value;
+
+            const user = usersDB.find(u => u.email === email && u.password === password);
+
+            if (user) {
+                currentUser = user;
+                localStorage.setItem('app_current_user', JSON.stringify(currentUser));
+                showAppScreen();
+            } else {
+                alert("E-mail ou senha incorretos!");
+            }
+        });
+
+        function showAppScreen() {
+            document.getElementById('authOverlay').style.display = 'none';
+            document.getElementById('appContent').style.display = 'block';
+            document.getElementById('userGreeting').textContent = `Olá, ${currentUser.name}`;
+            
+            document.getElementById('buyerName').value = currentUser.name;
+            document.getElementById('buyerEmail').value = currentUser.email;
+
+            document.getElementById('sellerName').value = currentUser.name;
+            document.getElementById('sellerEmailNotif').value = currentUser.email;
+
+            renderProducts();
+        }
+
+        function logout() {
+            localStorage.removeItem('app_current_user');
+            currentUser = null;
+            location.reload();
+        }
+
+        function toggleSellerPanel() {
+            document.getElementById('sellerPanel').classList.toggle('active');
+        }
+
+        document.getElementById('productForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const file = document.getElementById('prodImgInput').files[0];
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                products.push({ 
+                    id: Date.now(), 
+                    ownerEmail: currentUser.email,
+                    sellerName: document.getElementById('sellerName').value,
+                    sellerPhone: document.getElementById('sellerPhone').value.replace(/\D/g, ''),
+                    sellerEmailNotif: document.getElementById('sellerEmailNotif').value.trim(),
+                    pixKey: document.getElementById('pixKey').value, 
+                    customPixPayload: document.getElementById('pixPayloadInput').value.trim(),
+                    name: document.getElementById('prodName').value, 
+                    desc: document.getElementById('prodDesc').value, 
+                    price: document.getElementById('prodPrice').value, 
+                    image: event.target.result 
+                });
+                localStorage.setItem('cackto_products', JSON.stringify(products));
+                renderProducts();
+                document.getElementById('productForm').reset();
+                document.getElementById('sellerName').value = currentUser.name;
+                document.getElementById('sellerEmailNotif').value = currentUser.email;
+                document.getElementById('sellerPanel').classList.remove('active');
+                
+                const toast = document.getElementById("toast");
+                toast.textContent = "Produto anunciado com sucesso!";
+                toast.style.visibility = "visible";
+                setTimeout(() => { toast.style.visibility = "hidden"; }, 3000);
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function deleteProduct(id) {
+            const product = products.find(p => p.id === id);
+            
+            if (product && product.ownerEmail !== currentUser.email) {
+                alert("Você só pode excluir os produtos que você cadastrou!");
+                return;
+            }
+
+            if (confirm("Tem certeza de que deseja excluir este produto?")) {
+                products = products.filter(p => p.id !== id);
+                cart = cart.filter(c => c.id !== id);
+                localStorage.setItem('cackto_products', JSON.stringify(products));
+                updateBadge();
+                renderProducts();
+            }
+        }
+
+        function renderProducts() {
+            const grid = document.getElementById('productsGrid');
+            grid.innerHTML = products.length === 0 ? '<p style="text-align:center; color:#9aaec4;">Nenhum produto cadastrado.</p>' : products.map(p => {
+                const isOwner = currentUser && p.ownerEmail === currentUser.email;
+                return `
+                <div class="product-card">
+                    <div>
+                        <img src="${p.image}">
+                        <h4>${p.name}</h4>
+                        <p style="font-size: 0.75rem; color:#00d2ff; margin-top: 2px;">Vendedor: ${p.sellerName || 'Anônimo'}</p>
+                        <p style="font-size: 0.8rem; color:#9aaec4; margin-top: 5px;">${p.desc}</p>
+                    </div>
+                    <div>
+                        <p style="color:#00d2ff; font-weight:bold; margin: 10px 0;">R$ ${parseFloat(p.price).toFixed(2)}</p>
+                        <button class="btn-main" onclick='openDirectCheckout(${JSON.stringify(p)})'>⚡ Comprar Agora</button>
+                        <button class="btn-secondary" style="width: 100%; margin-top: 5px;" onclick='addToCart(${JSON.stringify(p)})'>🛒 Adicionar ao Carrinho</button>
+                        ${isOwner ? `<button class="btn-danger" onclick='deleteProduct(${p.id})'>🗑️ Excluir Meu Produto</button>` : ''}
+                    </div>
+                </div>
+            `;}).join('');
+        }
+
+        function addToCart(p) {
+            if (!cart.find(c => c.id === p.id)) {
+                cart.push({ ...p, selected: true });
+                updateBadge();
+                const toast = document.getElementById("toast");
+                toast.textContent = `"${p.name}" adicionado!`;
+                toast.style.visibility = "visible";
+                setTimeout(() => { toast.style.visibility = "hidden"; }, 3000);
+            }
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            updateBadge();
+            openCart();
+        }
+
+        function updateBadge() { document.getElementById('cartBadgeCount').textContent = cart.length; }
+        
+        function openCart() {
+            const list = document.getElementById('cartItemsList');
+            list.innerHTML = cart.length === 0 ? '<p>Carrinho vazio.</p>' : cart.map((item, i) => `
+                <div class="cart-item">
+                    <div class="cart-item-info">
+                        <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="toggleSelect(${i})">
+                        <span>${item.name} - R$ ${parseFloat(item.price).toFixed(2)}</span>
+                    </div>
+                    <button type="button" class="btn-delete" onclick="removeFromCart(${i})">🗑️</button>
+                </div>
+            `).join('');
+            calcTotal();
+            document.getElementById('cartOverlay').style.display = 'flex';
+        }
+
+        function toggleSelect(i) { cart[i].selected = !cart[i].selected; calcTotal(); }
+        function toggleSelectAll() {
+            const allSelected = cart.every(c => c.selected);
+            cart.forEach(c => c.selected = !allSelected);
+            openCart();
+        }
+
+        function calcTotal() {
+            const total = cart.filter(c => c.selected).reduce((acc, c) => acc + parseFloat(c.price), 0);
+            document.getElementById('cartTotalText').textContent = `Total: R$ ${total.toFixed(2)}`;
+        }
+
+        function openDirectCheckout(product) {
+            currentCheckoutItems = [product];
+            setupCheckoutModal(product.name, product.price);
+        }
+
+        function proceedToCheckoutFromCart() {
+            const selectedItems = cart.filter(c => c.selected);
+            if (selectedItems.length === 0) return alert("Selecione um item.");
+            currentCheckoutItems = selectedItems;
+            closeModal('cartOverlay');
+            setupCheckoutModal(selectedItems.length === 1 ? selectedItems[0].name : "Múltiplos Itens", selectedItems.reduce((acc, c) => acc + parseFloat(c.price), 0));
+        }
+
+        function setupCheckoutModal(title, total) {
+            document.getElementById('checkoutDetailsText').textContent = `${title} - Total: R$ ${parseFloat(total).toFixed(2)}`;
+            document.getElementById('buyerForm').style.display = 'block';
+            document.getElementById('checkoutSummary').style.display = 'none';
+            document.getElementById('checkoutOverlay').style.display = 'flex';
+        }
+
+        document.getElementById('buyerForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const total = currentCheckoutItems.reduce((acc, c) => acc + parseFloat(c.price), 0).toFixed(2);
+            
+            const primarySeller = currentCheckoutItems[0];
+            const pixKey = primarySeller.pixKey || "Chave não informada";
+            const sellerName = primarySeller.sellerName || "Vendedor";
+            currentSellerPhone = primarySeller.sellerPhone || "";
+
+            document.getElementById('buyerForm').style.display = 'none';
+            
+            const itemNames = currentCheckoutItems.map(c => c.name).join(', ');
+            document.getElementById('displayProductName').textContent = itemNames;
+            document.getElementById('displayProductPrice').textContent = `R$ ${total}`;
+            document.getElementById('displaySellerName').textContent = sellerName;
+            document.getElementById('displayPixKey').textContent = pixKey;
+
+            document.getElementById('qrcode').innerHTML = "";
+
+            if (primarySeller.customPixPayload) {
+                activePixPayload = primarySeller.customPixPayload;
+            } else {
+                const formattedSellerName = sellerName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9 ]/g, "").toUpperCase().slice(0, 25);
+                activePixPayload = `00020126360014BR.GOV.BCB.PIX0114${pixKey}520400005303986540${total}5802BR59${String(formattedSellerName.length).padStart(2, '0')}${formattedSellerName}6009SAO_PAULO62070503***6304`;
+            }
+            
+            new QRCode(document.getElementById("qrcode"), { text: activePixPayload, width: 150, height: 150 });
+            document.getElementById('checkoutSummary').style.display = 'block';
+
+            if (primarySeller.sellerEmailNotif) {
+                alert(`[SIMULAÇÃO DE SERVIDOR DE E-MAIL]\n\nNotificação enviada para o vendedor (${primarySeller.sellerEmailNotif}):\n"Um novo pedido de R$ ${total} foi gerado para o produto '${itemNames}'!"`);
+            }
+        });
+
+        function notifySellerWhatsApp() {
+            if (!currentSellerPhone) {
+                alert("O vendedor não cadastrou um número de WhatsApp.");
+                return;
+            }
+            const buyerName = document.getElementById('buyerName').value;
+            const itemNames = currentCheckoutItems.map(c => c.name).join(', ');
+            const total = currentCheckoutItems.reduce((acc, c) => acc + parseFloat(c.price), 0).toFixed(2);
+            
+            const message = encodeURIComponent(`Olá! Fiz a compra do produto "${itemNames}" no valor de R$ ${total}. Meu nome é ${buyerName}. Segue o comprovante de pagamento Pix!`);
+            window.open(`https://wa.me/${currentSellerPhone}?text=${message}`, '_blank');
+        }
+
+        function copyPixToClipboard() {
+            navigator.clipboard.writeText(activePixPayload).then(() => {
+                const btn = document.getElementById('btnCopyPix');
+                btn.textContent = "✅ Código Copiado!";
+                setTimeout(() => { btn.textContent = "Copiar Código Pix"; }, 2000);
+            });
+        }
+
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    </script>
+</body>
+</html>
